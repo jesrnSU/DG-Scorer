@@ -14,6 +14,7 @@ fun ScorekeeperApp(
     onDecrease: (Int) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    testUpload: (suspend (RoundUiState) -> Int)? = null,
 ) {
     when (val screen = state.screen) {
         RoundScreen.Menu -> {
@@ -36,6 +37,7 @@ fun ScorekeeperApp(
         RoundScreen.Summary -> {
             SummaryScreen(
                 totals = state.totals,
+                testUpload = testUpload?.let { upload -> { upload(state) } },
                 onNext = onNext,
                 onPrevious = onPrevious,
             )
