@@ -1,4 +1,4 @@
-package com.jesper.dgscorekeeper.round
+package com.jesper.dgscorekeeper.data.remote
 
 import java.net.HttpURLConnection
 import java.net.URL
@@ -8,24 +8,35 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal data class RoundUploadHole(val number: Int, val par: Int, val strokes: Int)
+
+internal data class RoundUploadRequest(
+    val username: String,
+    val courseName: String,
+    val holes: List<RoundUploadHole>,
+)
+
+internal data class RoundUploadResult(val statusCode: Int) {
+    val saved: Boolean get() = statusCode == HttpURLConnection.HTTP_CREATED
+}
+
 internal suspend fun uploadTestRound(
     apiBaseUrl: String,
-    username: String,
-    round: RoundUiState,
-): Int = withContext(Dispatchers.IO) {
+    request: RoundUploadRequest,
+): RoundUploadResult = withContext(Dispatchers.IO) {
     val holes = JSONArray()
-    round.scores.forEachIndexed { index, strokes ->
+    request.holes.forEach { hole ->
         holes.put(
             JSONObject()
-                .put("hole_number", index + 1)
-                .put("par", round.course.holes[index].par)
-                .put("strokes", strokes),
+                .put("hole_number", hole.number)
+                .put("par", hole.par)
+                .put("strokes", hole.strokes),
         )
     }
 
     val body = JSONObject()
-        .put("username", username)
-        .put("course_name", round.course.name)
+        .put("username", request.username)
+        .put("course_name", request.courseName)
         .put("date", Instant.now().toString())
         .put("holes", holes)
 
@@ -40,7 +51,7 @@ internal suspend fun uploadTestRound(
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json")
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        connection.responseCode
+        RoundUploadResult(connection.responseCode)
     } finally {
         connection.disconnect()
     }

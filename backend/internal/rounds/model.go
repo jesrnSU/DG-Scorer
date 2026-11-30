@@ -25,3 +25,10 @@ type User struct {
 	ID       int64  `json:"id"`
 	Username string `json:"username"`
 }
+
+type CourseLayout struct {
+	ID       		int64  			`json:"id"`
+	CourseName 	string      `json:"course_name"`
+	LayoutName 	string      `json:"course_layout_name"`
+	Holes				[]HoleScore `json:"holes"`
+}

@@ -5,10 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.wear.compose.material.MaterialTheme
-import com.jesper.dgscorekeeper.round.RoundViewModel
-import com.jesper.dgscorekeeper.ui.ScorekeeperApp
-import com.jesper.dgscorekeeper.round.RoundUiState
-import com.jesper.dgscorekeeper.round.uploadTestRound
+import com.jesper.dgscorekeeper.data.remote.RoundUploadHole
+import com.jesper.dgscorekeeper.data.remote.RoundUploadRequest
+import com.jesper.dgscorekeeper.data.remote.RoundUploadResult
+import com.jesper.dgscorekeeper.data.remote.uploadTestRound
+import com.jesper.dgscorekeeper.round.Round
+import com.jesper.dgscorekeeper.ui.round.RoundViewModel
+import com.jesper.dgscorekeeper.ui.round.ScorekeeperApp
 
 class MainActivity : ComponentActivity() {
     private val roundViewModel: RoundViewModel by viewModels()
@@ -17,11 +20,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val apiBaseUrl = if (BuildConfig.DEBUG) intent.getStringExtra("test_api_url") else null
         val username = if (BuildConfig.DEBUG) intent.getStringExtra("test_username") else null
-        val testUpload: (suspend (RoundUiState) -> Int)? =
+        val testUpload: (suspend (Round) -> RoundUploadResult)? =
             if (apiBaseUrl.isNullOrBlank() || username.isNullOrBlank()) {
                 null
             } else {
-                { round -> uploadTestRound(apiBaseUrl, username, round) }
+                { round ->
+                    val holes = round.playerScores.first().mapIndexed { index, strokes ->
+                        RoundUploadHole(index + 1, round.layout.holes[index].par, strokes)
+                    }
+                    uploadTestRound(apiBaseUrl, RoundUploadRequest(username, round.course.name, holes))
+                }
             }
 
         setContent {

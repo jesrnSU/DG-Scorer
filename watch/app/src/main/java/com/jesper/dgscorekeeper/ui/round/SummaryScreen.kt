@@ -1,4 +1,4 @@
-package com.jesper.dgscorekeeper.ui
+package com.jesper.dgscorekeeper.ui.round
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,13 +13,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.jesper.dgscorekeeper.R
+import com.jesper.dgscorekeeper.data.remote.RoundUploadResult
+import com.jesper.dgscorekeeper.ui.ScreenLayout
 
 @Composable
-fun SummaryScreen(
+internal fun SummaryScreen(
     totals: List<Int>,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    testUpload: (suspend () -> Int)? = null,
+    testUpload: (suspend () -> RoundUploadResult)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var uploading by remember { mutableStateOf(false) }
@@ -47,9 +49,9 @@ fun SummaryScreen(
                     message = "Sending…"
                     scope.launch {
                         try {
-                            val status = testUpload()
-                            uploaded = status == 201
-                            message = if (uploaded) "Saved (HTTP 201)" else "HTTP $status"
+                            val result = testUpload()
+                            uploaded = result.saved
+                            message = if (uploaded) "Saved (HTTP ${result.statusCode})" else "HTTP ${result.statusCode}"
                         } catch (error: IOException) {
                             message = error.localizedMessage ?: "Connection failed"
                         } finally {

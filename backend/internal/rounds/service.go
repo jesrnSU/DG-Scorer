@@ -9,8 +9,10 @@ import (
 
 type RoundStore interface {
 	GetAllUsers(ctx context.Context) ([]User, error)
-	SaveRound(ctx context.Context, round Round) (int64, error)
 	GetUserRounds(ctx context.Context, username string) ([]Round, error)
+	GetClosestCourse(ctx context.Context, latitude float64, longitude float64) (int64, error)
+	GetCourseLayouts(ctx context.Context, courseid int64) ([]CourseLayout, error)
+	SaveRound(ctx context.Context, round Round) (int64, error)
 }
 
 type Service struct {

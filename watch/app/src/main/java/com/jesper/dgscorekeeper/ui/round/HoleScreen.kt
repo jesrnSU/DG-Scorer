@@ -1,4 +1,4 @@
-package com.jesper.dgscorekeeper.ui
+package com.jesper.dgscorekeeper.ui.round
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +17,7 @@ import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.jesper.dgscorekeeper.R
+import com.jesper.dgscorekeeper.ui.ScreenLayout
 import com.jesper.dgscorekeeper.round.HoleInfo
 import com.jesper.dgscorekeeper.round.MIN_SCORE
 
