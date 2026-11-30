@@ -1,32 +1,11 @@
 ---
 layout: ../layouts/Layout.astro
-title: "Project: Full-Stack Disc Golf Smartwatch App & Analytics Dashboard"
-author: "Computer Science Graduate"
-description: "A full-stack project connecting an embedded watch application to a data analytics dashboard."
+title: "Disc Golf Watch Scorekeeper"
+description: "Record disc golf scores on a Wear OS watch and review rounds in the web dashboard."
 ---
 
-# Full-Stack Disc Golf Smartwatch App & Analytics Platform
+# Disc Golf Watch Scorekeeper
 
-This project highlights full-stack software development by building an end-to-end data pipeline: capturing scores on low-power wearable devices and syncing that data to a centralized analytics dashboard.
+The Wear OS app looks up nearby courses, lets you select a layout, and tracks scores for up to four players. If lookup is unavailable, you can play an 18-hole round with unknown par.
 
-## Architectural Layers
-
-1. Embedded Client Layer (Smartwatch Application)
-* Targets or WearOS (Kotlin).
-* Caches round information locally in memory to handle offline play when course cell coverage is weak.
-* Bundles and transmits the scorecard payload via JSON once an internet connection is established.
-
-2. Ingestion Layer (Backend API)
-* Built using GO running inside isolated Docker containers.
-* Validates incoming score arrays, processes rounds relative to course par, and calculates player handicap changes.
-
-3. Persistence Layer (Relational Database)
-* Built using a PostgreSQL instance managed within a custom container network.
-* Manages a relational schema mapping players, courses, hole layouts, and historical scorecards.
-* Generates standard file exports compatible with manual external handicap tracking platforms.
-
-4. UI Layer (Web Dashboard)
-* Engineered using Astro and modern client-side charting libraries.
-* Consumes backend endpoints to visualize data trends, tracking score progressions, putting accuracy, and course-specific statistics over time.
-
-
+The watch sends the first player's scorecard to the Go API, which saves it in PostgreSQL. The [dashboard](/dashboard/) lists saved rounds by player and accepts scorecard CSV uploads.

@@ -30,9 +30,8 @@ watch/.kotlin/
 watch/local.properties
 watch/build/
 watch/app/build/
-# Local project documentation
-/docs/*.md
-README.md
-watch/README.md
+
+# Local database migration
 backend/migrations/003_course_location_and_unknown_par.sql
-backend/migrations/README.md
+.env.example
+.env.example

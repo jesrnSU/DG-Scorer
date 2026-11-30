@@ -154,19 +154,6 @@ paths:
           description: Could not retrieve rounds.
         '503':
           description: Round storage is unavailable.
-  /healthz:
-    get:
-      responses:
-        '200':
-          description: API is running; this does not check the database.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    example: pong
   /api/v1/rounds/total:
     post:
       summary: Calculate strokes, par, and score relative to par without saving the round

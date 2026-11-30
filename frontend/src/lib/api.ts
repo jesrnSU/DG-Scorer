@@ -43,12 +43,6 @@ async function readResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function checkAPI(): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/healthz`);
-  const data = await readResponse<{ message: string }>(response);
-  return data.message;
-}
-
 export async function saveRound(
   round: RoundInput
 ): Promise<{ id: number; message: string }> {
