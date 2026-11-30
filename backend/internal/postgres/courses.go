@@ -8,7 +8,7 @@ import (
 	"github.com/jesrnsu/jesrnsu.github.io/internal/rounds"
 )
 
-const nearbyRadiusMeters = 5000
+const nearbyRadiusMeters = 50000
 
 func (r *RoundRepository) GetClosestCourse(ctx context.Context, latitude, longitude float64) (*rounds.NearbyCourse, error) {
 	candidates, err := r.pool.Query(ctx, `
