@@ -1,37 +1,29 @@
 package com.jesper.dgscorekeeper.ui.round
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.wear.compose.material.Chip
-import java.io.IOException
-import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
+import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.jesper.dgscorekeeper.R
-import com.jesper.dgscorekeeper.data.remote.RoundUploadResult
 import com.jesper.dgscorekeeper.ui.ScreenLayout
 
 @Composable
 internal fun SummaryScreen(
     totals: List<Int>,
+    saveStatus: SaveStatus,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    testUpload: (suspend () -> RoundUploadResult)? = null,
+    onSave: (() -> Unit)?,
 ) {
-    val scope = rememberCoroutineScope()
-    var uploading by remember { mutableStateOf(false) }
-    var uploaded by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-
+    val saving = saveStatus == SaveStatus.Saving
+    val saved = saveStatus == SaveStatus.Saved
+    BackHandler(enabled = saving) {}
     ScreenLayout(
         title = stringResource(R.string.total_score),
-        onNext = onNext.takeUnless { uploading },
-        onPrevious = onPrevious.takeUnless { uploading },
+        onNext = onNext.takeUnless { saving },
+        onPrevious = onPrevious.takeUnless { saving || saved },
     ) {
         totals.forEachIndexed { player, total ->
             Text(
@@ -40,27 +32,19 @@ internal fun SummaryScreen(
                 color = MaterialTheme.colors.onBackground,
             )
         }
-        if (testUpload != null) {
+        if (onSave != null) {
             Chip(
-                label = { Text("Send test round") },
-                enabled = !uploading && !uploaded,
-                onClick = {
-                    uploading = true
-                    message = "Sending…"
-                    scope.launch {
-                        try {
-                            val result = testUpload()
-                            uploaded = result.saved
-                            message = if (uploaded) "Saved (HTTP ${result.statusCode})" else "HTTP ${result.statusCode}"
-                        } catch (error: IOException) {
-                            message = error.localizedMessage ?: "Connection failed"
-                        } finally {
-                            uploading = false
-                        }
-                    }
-                },
+                label = { Text(stringResource(R.string.save_round)) },
+                enabled = !saving && !saved,
+                onClick = onSave,
             )
-            message?.let { Text(it, style = MaterialTheme.typography.caption2) }
         }
+        val message = when (saveStatus) {
+            SaveStatus.Ready -> if (onSave == null) R.string.save_not_configured else null
+            SaveStatus.Saving -> R.string.saving_round
+            SaveStatus.Saved -> R.string.round_saved
+            SaveStatus.Failed -> R.string.round_save_failed
+        }
+        message?.let { Text(stringResource(it), style = MaterialTheme.typography.caption2) }
     }
 }

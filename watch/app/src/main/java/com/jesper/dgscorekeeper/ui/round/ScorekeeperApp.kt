@@ -1,31 +1,31 @@
 package com.jesper.dgscorekeeper.ui.round
 
 import androidx.compose.runtime.Composable
-import com.jesper.dgscorekeeper.data.remote.RoundUploadResult
-import com.jesper.dgscorekeeper.round.Round
 
 @Composable
 internal fun ScorekeeperApp(
     state: RoundUiState,
     onStart: () -> Unit,
     onOpenSetup: () -> Unit,
+    onLookup: () -> Unit,
+    onSelectLayout: (Int) -> Unit,
     onPlayerCount: (Int) -> Unit,
     onIncrease: (Int) -> Unit,
     onDecrease: (Int) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    testUpload: (suspend (Round) -> RoundUploadResult)? = null,
+    onSave: (() -> Unit)?,
 ) {
     when (val screen = state.screen) {
         RoundScreen.Menu -> {
             MenuScreen(onStart = onOpenSetup)
         }
 
-        RoundScreen.Setup -> RoundSetupScreen(state, onPlayerCount, onStart, onPrevious)
+        RoundScreen.Setup -> RoundSetupScreen(state, onLookup, onSelectLayout, onPlayerCount, onStart, onPrevious)
 
         is RoundScreen.Hole -> {
             HoleScreen(
-                holeNumber = screen.index + 1,
+                holeNumber = state.round.layout.holes[screen.index].number,
                 scores = state.round.scoresForHole(screen.index),
                 hole = state.round.layout.holes[screen.index],
                 onIncrease = onIncrease,
@@ -37,7 +37,8 @@ internal fun ScorekeeperApp(
         RoundScreen.Summary -> {
             SummaryScreen(
                 totals = state.round.totals,
-                testUpload = testUpload?.let { upload -> { upload(state.round) } },
+                saveStatus = state.saveStatus,
+                onSave = onSave,
                 onNext = onNext,
                 onPrevious = onPrevious,
             )

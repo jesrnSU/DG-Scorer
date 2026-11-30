@@ -4,7 +4,7 @@ const API_BASE_URL = (
 
 export interface HoleScore {
   hole_number: number;
-  par: number;
+  par: number | null;
   strokes: number;
 }
 

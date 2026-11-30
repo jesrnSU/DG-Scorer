@@ -10,13 +10,13 @@ import (
 )
 
 type roundTotalResponse struct {
-	TotalStrokes       int `json:"total_strokes"`
-	TotalPar           int `json:"total_par"`
-	ScoreRelativeToPar int `json:"score_relative_to_par"`
+	TotalStrokes       int  `json:"total_strokes"`
+	TotalPar           *int `json:"total_par"`
+	ScoreRelativeToPar *int `json:"score_relative_to_par"`
 }
 
 type roundParResponse struct {
-	TotalPar int `json:"total_par"`
+	TotalPar *int `json:"total_par"`
 }
 
 func getUserRounds(service *rounds.Service) gin.HandlerFunc {

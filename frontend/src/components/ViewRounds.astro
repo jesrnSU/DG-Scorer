@@ -22,7 +22,9 @@
 
     try {
       const rounds = await getUserRounds(username.value);
-      info.textContent = rounds.length ? JSON.stringify(rounds, null, 2) : 'No rounds found.';
+      info.textContent = rounds.length
+        ? JSON.stringify(rounds, (key, value) => key === 'par' && value === null ? '?' : value, 2)
+        : 'No rounds found.';
     } catch (error) {
       info.textContent = error instanceof Error ? error.message : 'Could not fetch round.';
     } finally {

@@ -34,3 +34,5 @@ watch/app/build/
 /docs/*.md
 README.md
 watch/README.md
+backend/migrations/003_course_location_and_unknown_par.sql
+backend/migrations/README.md

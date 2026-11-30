@@ -10,8 +10,7 @@ import (
 type RoundStore interface {
 	GetAllUsers(ctx context.Context) ([]User, error)
 	GetUserRounds(ctx context.Context, username string) ([]Round, error)
-	GetClosestCourse(ctx context.Context, latitude float64, longitude float64) (int64, error)
-	GetCourseLayouts(ctx context.Context, courseid int64) ([]CourseLayout, error)
+	GetClosestCourse(ctx context.Context, latitude, longitude float64) (*NearbyCourse, error)
 	SaveRound(ctx context.Context, round Round) (int64, error)
 }
 
@@ -21,6 +20,10 @@ type Service struct {
 
 func NewService(store RoundStore) *Service {
 	return &Service{store: store}
+}
+
+func (s *Service) GetClosestCourse(ctx context.Context, latitude, longitude float64) (*NearbyCourse, error) {
+	return s.store.GetClosestCourse(ctx, latitude, longitude)
 }
 
 func (s *Service) SaveRound(ctx context.Context, round Round) (int64, error) {
@@ -67,7 +70,7 @@ func ValidateRound(round Round) error {
 			return fmt.Errorf("hole %d appears more than once", hole.HoleNumber)
 		}
 		seen[hole.HoleNumber] = true
-		if hole.Par <= 0 {
+		if hole.Par != nil && *hole.Par <= 0 {
 			return fmt.Errorf("hole %d: par must be positive", hole.HoleNumber)
 		}
 		if hole.Strokes <= 0 {
@@ -87,18 +90,24 @@ func TotalStrokes(round Round) int {
 	return total
 }
 
-func TotalPar(round Round) int {
+func TotalPar(round Round) *int {
 	total := 0
-
 	for _, hole := range round.Holes {
-		total += hole.Par
+		if hole.Par == nil {
+			return nil
+		}
+		total += *hole.Par
 	}
-
-	return total
+	return &total
 }
 
-func ScoreRelativeToPar(round Round) int {
-	return TotalStrokes(round) - TotalPar(round)
+func ScoreRelativeToPar(round Round) *int {
+	par := TotalPar(round)
+	if par == nil {
+		return nil
+	}
+	score := TotalStrokes(round) - *par
+	return &score
 }
 
 func ConvertToStringDate(round Round) string {

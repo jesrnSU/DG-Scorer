@@ -1,14 +1,16 @@
 package com.jesper.dgscorekeeper.round
 
+import java.io.Serializable
+
 const val MIN_SCORE = 1
 internal const val MAX_PLAYERS = 4
 private const val DEFAULT_SCORE = 3
 
-data class HoleInfo(val lengthMeters: Int, val par: Int)
+data class HoleInfo(val lengthMeters: Int?, val par: Int?, val number: Int) : Serializable
 
-data class CourseLayout(val name: String, val holes: List<HoleInfo>)
+data class CourseLayout(val name: String, val holes: List<HoleInfo>) : Serializable
 
-data class CourseInfo(val name: String, val layouts: List<CourseLayout>)
+data class CourseInfo(val name: String, val layouts: List<CourseLayout>) : Serializable
 
 data class Round(
     val course: CourseInfo,

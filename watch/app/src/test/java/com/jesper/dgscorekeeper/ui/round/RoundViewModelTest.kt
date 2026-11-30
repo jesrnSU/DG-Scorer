@@ -1,7 +1,12 @@
 package com.jesper.dgscorekeeper.ui.round
 
 import androidx.lifecycle.SavedStateHandle
+import com.jesper.dgscorekeeper.data.SampleCourseSource
+import com.jesper.dgscorekeeper.round.CourseInfo
+import com.jesper.dgscorekeeper.round.CourseLayout
+import com.jesper.dgscorekeeper.round.HoleInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RoundViewModelTest {
@@ -25,7 +30,7 @@ class RoundViewModelTest {
     fun `new round starts on hole one with eighteen default scores`() {
         val model = RoundViewModel(SavedStateHandle())
         assertEquals(RoundScreen.Menu, model.uiState.screen)
-        model.openSetup()
+        openSetup(model)
         model.startRound()
         assertEquals(RoundScreen.Hole(0), model.uiState.screen)
         val expectedScores = List(18) {
@@ -38,7 +43,7 @@ class RoundViewModelTest {
     @Test
     fun `scores belong to each hole and cannot fall below one`() {
         val model = RoundViewModel(SavedStateHandle())
-        model.openSetup()
+        openSetup(model)
         model.startRound()
         repeat(5) {
             model.decreaseScore()
@@ -54,7 +59,7 @@ class RoundViewModelTest {
     @Test
     fun `summary allows returning to hole eighteen and advancing resets the round`() {
         val model = RoundViewModel(SavedStateHandle())
-        model.openSetup()
+        openSetup(model)
         model.startRound()
         repeat(17) {
             model.next()
@@ -70,7 +75,7 @@ class RoundViewModelTest {
         model.next()
         model.next()
         assertEquals(RoundViewModel(SavedStateHandle()).uiState, model.uiState)
-        model.openSetup()
+        openSetup(model)
         model.startRound()
         assertEquals(RoundScreen.Hole(0), model.uiState.screen)
         val expectedScores = List(18) {
@@ -83,7 +88,7 @@ class RoundViewModelTest {
     fun `previous from hole one returns to setup and preserves scores`() {
         val handle = SavedStateHandle()
         val model = RoundViewModel(handle)
-        model.openSetup()
+        openSetup(model)
         model.startRound()
         model.increaseScore()
 
@@ -94,7 +99,6 @@ class RoundViewModelTest {
 
         val restoredModel = RoundViewModel(handle)
         assertEquals(RoundScreen.Setup, restoredModel.uiState.screen)
-        restoredModel.openSetup()
         restoredModel.startRound()
         assertEquals(RoundScreen.Hole(0), restoredModel.uiState.screen)
         assertEquals(4, restoredModel.uiState.round.playerScores.first()[0])
@@ -114,7 +118,7 @@ class RoundViewModelTest {
     fun `saved state restores hole scores and summary and records reset`() {
         val handle = SavedStateHandle()
         val model = RoundViewModel(handle)
-        model.openSetup()
+        openSetup(model)
         model.startRound()
         model.increaseScore()
         model.next()
@@ -132,7 +136,7 @@ class RoundViewModelTest {
         val model = RoundViewModel(handle)
         model.startRound()
         assertEquals(RoundScreen.Menu, model.uiState.screen)
-        model.openSetup()
+        openSetup(model)
         model.setPlayerCount(9)
         assertEquals(4, model.uiState.round.playerCount)
         model.setPlayerCount(0)
@@ -149,5 +153,53 @@ class RoundViewModelTest {
         model.increaseScore(0)
         assertEquals(model.uiState, RoundViewModel(handle).uiState)
         assertEquals(listOf(55, 53, 54, 55), model.uiState.round.totals)
+    }
+
+    @Test
+    fun `plays and restores the visible layout using its actual holes`() {
+        val handle = SavedStateHandle()
+        val model = RoundViewModel(handle)
+        val first = CourseLayout("Front", listOf(HoleInfo(null, 3, 1)))
+        val second = CourseLayout("Short", listOf(HoleInfo(null, 4, 5), HoleInfo(null, 3, 6)))
+        val course = CourseInfo("Nearby", listOf(first, second))
+        model.completeLookup(checkNotNull(model.beginLookup()), course, null)
+        model.selectLayout(1)
+        model.startRound()
+        model.increaseScore()
+        model.previous()
+        model.selectLayout(0)
+        assertEquals(second, model.uiState.round.layout)
+        model.startRound()
+        model.next()
+        model.next()
+        assertEquals(RoundScreen.Summary, model.uiState.screen)
+        assertEquals(listOf(7), model.uiState.round.totals)
+        assertEquals(model.uiState, RoundViewModel(handle).uiState)
+    }
+
+    @Test
+    fun `lookup failures choose an eighteen hole layout with unknown pars`() {
+        val model = RoundViewModel(SavedStateHandle())
+        val generation = checkNotNull(model.beginLookup())
+        model.startRound()
+        assertEquals(RoundScreen.Setup, model.uiState.screen)
+        model.completeLookup(generation, null, LookupIssue.NoCourse)
+        assertEquals(LookupIssue.NoCourse, model.uiState.lookupIssue)
+        assertEquals(18, model.uiState.round.layout.holes.size)
+        model.uiState.round.layout.holes.forEach { assertNull(it.par) }
+    }
+
+    @Test
+    fun `ignores lookup results after leaving setup or starting a new lookup`() {
+        val model = RoundViewModel(SavedStateHandle())
+        val previous = checkNotNull(model.beginLookup())
+        model.previous()
+        val current = checkNotNull(model.beginLookup())
+        model.completeLookup(previous, null, LookupIssue.NoCourse)
+        assertEquals(current, model.pendingLookup)
+    }
+
+    private fun openSetup(model: RoundViewModel) {
+        model.completeLookup(checkNotNull(model.beginLookup()), SampleCourseSource.course(), null)
     }
 }

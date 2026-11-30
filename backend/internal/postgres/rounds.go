@@ -115,7 +115,7 @@ func (r *RoundRepository) GetUserRounds(
 		}
 		if holeNumber != nil {
 			userRounds[last].Holes = append(userRounds[last].Holes, rounds.HoleScore{
-				HoleNumber: *holeNumber, Par: *par, Strokes: *strokes,
+				HoleNumber: *holeNumber, Par: par, Strokes: *strokes,
 			})
 		}
 	}
@@ -178,10 +178,7 @@ func findOrCreateCourse(ctx context.Context, tx pgx.Tx, courseName string) (int6
 }
 
 func ensureCourseLayout(ctx context.Context, tx pgx.Tx, courseID int64, layoutName string, holes []rounds.HoleScore) error {
-	layoutPar := 0
-	for _, hole := range holes {
-		layoutPar += hole.Par
-	}
+	layoutPar := rounds.TotalPar(rounds.Round{Holes: holes})
 
 	result, err := tx.Exec(ctx, `
 		INSERT INTO course_layout (layout_name, course_id, par)

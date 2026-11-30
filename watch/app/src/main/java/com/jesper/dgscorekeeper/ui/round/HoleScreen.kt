@@ -31,8 +31,14 @@ fun HoleScreen(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
 ) {
+    val par = hole.par?.toString() ?: "?"
+    val title = if (hole.lengthMeters == null) {
+        stringResource(R.string.hole_details_without_length, holeNumber, par)
+    } else {
+        stringResource(R.string.compact_hole_details, holeNumber, hole.lengthMeters, par)
+    }
     ScreenLayout(
-        title = stringResource(R.string.compact_hole_details, holeNumber, hole.lengthMeters, hole.par),
+        title = title,
         onNext = onNext,
         onPrevious = onPrevious,
         scrollable = false,
