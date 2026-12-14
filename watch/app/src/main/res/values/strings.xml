@@ -3,6 +3,8 @@
     <string name="app_name">DG Scorekeeper</string>
     <string name="start">Play</string>
     <string name="hole_number">Hole %1$d</string>
+    <string name="hole_navigation_back">Go back</string>
+    <string name="hole_navigation_forward">Go forward</string>
     <string name="total_score">Total score</string>
     <string name="decrease_score">−</string>
     <string name="increase_score">+</string>
