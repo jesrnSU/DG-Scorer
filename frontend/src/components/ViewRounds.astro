@@ -1,34 +1,108 @@
+---
+import ExpandList from './ExpandList.astro';
+---
+
 <form id="view-rounds">
   <label>
     Username - 
     <input name="username" type="text" required />
   </label>
   <button id="view-button" type="submit">Fetch</button>
-  <pre id="round-info" role="status"></pre>
+  <p id="round-info" role="status"></p>
 </form>
 
+<ExpandList id="round-results" items={[]} />
+
+<template id="round-template">
+  <ExpandList items={[{ title: '', content: '' }]}>
+    <table slot="item-content" class="hole-scores" aria-label="Hole scores">
+      <thead>
+        <tr>
+          <th scope="col">Hole</th>
+          <th scope="col">Par</th>
+          <th scope="col">Strokes</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="2">Total strokes</th>
+          <td class="total-strokes"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </ExpandList>
+</template>
+
 <script>
-  import { getUserRounds } from '../lib/api';
+  import { getUserRounds, type Round } from '../lib/api';
 
   const form = document.querySelector<HTMLFormElement>('#view-rounds')!;
   const username = form.querySelector<HTMLInputElement>('input')!;
   const button = form.querySelector<HTMLButtonElement>('#view-button')!;
-  const info = form.querySelector<HTMLPreElement>('#round-info')!;
+  const info = form.querySelector<HTMLParagraphElement>('#round-info')!;
+  const results = document.querySelector<HTMLDivElement>('#round-results')!;
+  const template = document.querySelector<HTMLTemplateElement>('#round-template')!;
+  const roundItem = template.content.querySelector<HTMLDetailsElement>('details')!;
+
+  function renderRound(round: Round): HTMLDetailsElement {
+    const item = roundItem.cloneNode(true) as HTMLDetailsElement;
+    const date = new Date(round.date).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    item.querySelector('.item-title')!.textContent =
+      `${round.course_name} · ${round.course_layout_name} · ${date}`;
+
+    const holes = item.querySelector<HTMLTableSectionElement>('tbody')!;
+    let totalStrokes = 0;
+    for (const hole of round.holes) {
+      const row = holes.insertRow();
+      row.insertCell().textContent = String(hole.hole_number);
+      row.insertCell().textContent = String(hole.par ?? '?');
+      row.insertCell().textContent = String(hole.strokes);
+      totalStrokes += hole.strokes;
+    }
+    item.querySelector('.total-strokes')!.textContent = String(totalStrokes);
+    return item;
+  }
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (button.disabled) return;
     button.disabled = true;
     info.textContent = 'Loading…';
+    results.replaceChildren();
 
     try {
       const rounds = await getUserRounds(username.value);
-      info.textContent = rounds.length
-        ? JSON.stringify(rounds, (key, value) => key === 'par' && value === null ? '?' : value, 2)
-        : 'No rounds found.';
+      results.replaceChildren(...rounds.map(renderRound));
+      info.textContent = rounds.length === 0
+        ? 'No rounds found.'
+        : `${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'} found.`;
     } catch (error) {
-      info.textContent = error instanceof Error ? error.message : 'Could not fetch round.';
+      info.textContent = error instanceof Error ? error.message : 'Could not fetch rounds.';
     } finally {
       button.disabled = false;
     }
   });
 </script>
+
+<style>
+  .hole-scores {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: start;
+  }
+
+  .hole-scores :global(:is(th, td)) {
+    padding: 0.35rem 0.4rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: start;
+  }
+
+  .hole-scores tfoot :is(th, td) {
+    border-bottom: 0;
+    font-weight: 600;
+  }
+</style>

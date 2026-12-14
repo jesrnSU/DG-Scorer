@@ -1,0 +1,95 @@
+---
+interface ListItem {
+  title: string;
+  content: string;
+  open?: boolean;
+}
+
+interface Props {
+  items: ListItem[];
+  id?: string;
+  exclusive?: boolean; 
+  groupName?: string;
+}
+
+const { items, id, exclusive = false, groupName = 'accordion-group' } = Astro.props;
+---
+
+<div id={id} class="expandable-list">
+  {items.map((item) => (
+    <details 
+      class="list-item" 
+      open={item.open} 
+      name={exclusive ? groupName : undefined}
+    >
+      <summary class="item-header">
+        <span class="item-title">{item.title}</span>
+        <span class="icon" aria-hidden="true">+</span>
+      </summary>
+      <div class="item-content">
+        <slot name="item-content">
+          <p>{item.content}</p>
+        </slot>
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .expandable-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .list-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+
+  .item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none; 
+    background-color: #f8fafc;
+  }
+
+  .item-header::-webkit-details-marker {
+    display: none;
+  }
+
+  .item-header:hover {
+    background-color: #f1f5f9;
+  }
+
+  .item-title {
+    overflow-wrap: anywhere;
+  }
+
+  .icon {
+    flex-shrink: 0;
+    margin-inline-start: 0.5rem;
+    transition: transform 0.2s ease;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  details[open] .icon {
+    transform: rotate(45deg);
+  }
+
+  .item-content {
+    padding: 1rem;
+    border-top: 1px solid #e2e8f0;
+    background-color: #ffffff;
+  }
+
+  .item-content p {
+    margin: 0;
+  }
+</style>
