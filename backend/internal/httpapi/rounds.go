@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
@@ -40,7 +39,7 @@ func getUserRounds(service *rounds.Service) gin.HandlerFunc {
 	}
 }
 
-func saveUserRound(service *rounds.Service) gin.HandlerFunc {
+func saveRound(service *rounds.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if service == nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "round storage is unavailable"})
@@ -51,15 +50,7 @@ func saveUserRound(service *rounds.Service) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "request body must match the round JSON structure"})
 			return
 		}
-		if err := rounds.ValidateRound(round); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
 		id, err := service.SaveRound(c.Request.Context(), round)
-		if errors.Is(err, rounds.ErrUsernameNotFound) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "username not found"})
-			return
-		}
 		if err != nil {
 			_ = c.Error(err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save round"})
@@ -86,39 +77,39 @@ func getAllUsers(service *rounds.Service) gin.HandlerFunc {
 }
 
 func calculateRoundTotal(c *gin.Context) {
-	var round rounds.Round
+	var round rounds.UserRound
 	if err := c.ShouldBindJSON(&round); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "request body must match the round JSON structure"})
 		return
 	}
 
 	// Validate the completed round.
-	if err := rounds.ValidateRound(round); err != nil {
+	if err := rounds.ValidateUserRound(round); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	// Translate the result into an HTTP response.
 	c.JSON(http.StatusOK, roundTotalResponse{
-		TotalStrokes:       rounds.TotalStrokes(round),
-		TotalPar:           rounds.TotalPar(round),
-		ScoreRelativeToPar: rounds.ScoreRelativeToPar(round),
+		TotalStrokes:       rounds.TotalStrokes(round.Holes),
+		TotalPar:           rounds.TotalPar(round.Holes),
+		ScoreRelativeToPar: rounds.ScoreRelativeToPar(round.Holes),
 	})
 }
 
 func calculateCoursePar(c *gin.Context) {
-	var round rounds.Round
+	var round rounds.UserRound
 	if err := c.ShouldBindJSON(&round); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "request body must match the round JSON structure"})
 		return
 	}
 
-	if err := rounds.ValidateRound(round); err != nil {
+	if err := rounds.ValidateUserRound(round); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	total := rounds.TotalPar(round)
+	total := rounds.TotalPar(round.Holes)
 
 	c.JSON(http.StatusOK, roundParResponse{TotalPar: total})
 }

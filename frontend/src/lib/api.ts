@@ -14,21 +14,24 @@ export interface User {
 }
 
 export interface UserScore {
+  // Must match an existing user.
   username: string;
   holes: HoleScore[];
 }
 
-// Data the browser sends when creating a round.
-export interface RoundInput {
-  // Must match an existing user; the backend resolves the user's database ID.
+interface RoundDetails {
   course_name: string;
   course_layout_name: string;
   date: string; // RFC 3339 timestamp including timezone.
+}
+
+// Data the browser sends when creating a round.
+export interface RoundInput extends RoundDetails {
   user_scores: UserScore[];
 }
 
-// Data the backend returns when retrieving a round.
-export interface Round extends RoundInput {
+// The backend returns the requested player's scores when retrieving their rounds.
+export interface Round extends RoundDetails, UserScore {
   id: number;
 }
 

@@ -9,7 +9,7 @@ import (
 
 type RoundStore interface {
 	GetAllUsers(ctx context.Context) ([]User, error)
-	GetUserRounds(ctx context.Context, username string) ([]Round, error)
+	GetUserRounds(ctx context.Context, username string) ([]UserRound, error)
 	GetClosestCourse(ctx context.Context, latitude, longitude float64) (*NearbyCourse, error)
 	SaveRound(ctx context.Context, round Round) (int64, error)
 }
@@ -27,19 +27,10 @@ func (s *Service) GetClosestCourse(ctx context.Context, latitude, longitude floa
 }
 
 func (s *Service) SaveRound(ctx context.Context, round Round) (int64, error) {
-	if err := ValidateRound(round); err != nil {
-		return 0, err
-	}
-
-	id, err := s.store.SaveRound(ctx, round)
-	if err != nil {
-		return 0, fmt.Errorf("save round: %w", err)
-	}
-
-	return id, nil
+	return s.store.SaveRound(ctx, round)
 }
 
-func (s *Service) GetUserRounds(ctx context.Context, username string) ([]Round, error) {
+func (s *Service) GetUserRounds(ctx context.Context, username string) ([]UserRound, error) {
 	rounds, err := s.store.GetUserRounds(ctx, username)
 	if err != nil {
 		return nil, fmt.Errorf("get user rounds: %w", err)
@@ -48,7 +39,7 @@ func (s *Service) GetUserRounds(ctx context.Context, username string) ([]Round, 
 	return rounds, nil
 }
 
-func ValidateRound(round Round) error {
+func ValidateUserRound(round UserRound) error {
 	if strings.TrimSpace(round.Username) == "" {
 		return fmt.Errorf("username is required")
 	}
@@ -80,19 +71,19 @@ func ValidateRound(round Round) error {
 	return nil
 }
 
-func TotalStrokes(round Round) int {
+func TotalStrokes(holes []HoleScore) int {
 	total := 0
 
-	for _, hole := range round.Holes {
+	for _, hole := range holes {
 		total += hole.Strokes
 	}
 
 	return total
 }
 
-func TotalPar(round Round) *int {
+func TotalPar(holes []HoleScore) *int {
 	total := 0
-	for _, hole := range round.Holes {
+	for _, hole := range holes {
 		if hole.Par == nil {
 			return nil
 		}
@@ -101,12 +92,12 @@ func TotalPar(round Round) *int {
 	return &total
 }
 
-func ScoreRelativeToPar(round Round) *int {
-	par := TotalPar(round)
+func ScoreRelativeToPar(holes []HoleScore) *int {
+	par := TotalPar(holes)
 	if par == nil {
 		return nil
 	}
-	score := TotalStrokes(round) - *par
+	score := TotalStrokes(holes) - *par
 	return &score
 }
 

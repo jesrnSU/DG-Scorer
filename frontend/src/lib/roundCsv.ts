@@ -18,11 +18,11 @@ export function parseRoundCsv(text: string): RoundInput {
   const date = convertDate(startDate);
 
   const scores: UserScore[] = [];
-  const holes: HoleScore[] = [];
 
   for (let i = 2; i < lines.length; i++) {
     const playerValues = lines[i].split(',').map(value => value.trim());
     const username = playerValues[usernameColumn];
+    const holes: HoleScore[] = [];
 
     for (let column = 0; column < headers.length; column++) {
       const columnName = headers[column];

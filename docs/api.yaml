@@ -98,16 +98,16 @@ paths:
           description: Course storage is unavailable.
   /api/v1/rounds:
     post:
-      summary: Save a completed round for an existing username
+      summary: Save a completed round for one or more existing users
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Round'
+              $ref: '#/components/schemas/MultiplayerRound'
       responses:
         '201':
-          description: Round and hole scores saved.
+          description: Round and every player's hole scores saved in one transaction.
           content:
             application/json:
               schema:
@@ -120,7 +120,7 @@ paths:
                   message:
                     type: string
         '400':
-          description: Invalid round or unknown username.
+          description: Request body could not be decoded as a round.
         '500':
           description: Round could not be saved.
         '503':
@@ -135,7 +135,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Matching rounds with hole scores ordered by hole number. Empty array when none match.
+          description: Matching rounds with the requested player's hole scores ordered by hole number. Empty array when none match.
           content:
             application/json:
               schema:
@@ -235,15 +235,10 @@ components:
           format: int64
         username:
           type: string
-    Round:
+    RoundDetails:
       type: object
-      description: Completed round. Hole numbers must be unique; validation returns the first error.
-      required: [username, course_name, date, holes]
+      required: [course_name, date]
       properties:
-        username:
-          type: string
-          minLength: 1
-          description: Player name; must contain non-whitespace text. Saving requires an existing user in the users table.
         course_name:
           type: string
           minLength: 1
@@ -256,9 +251,35 @@ components:
           type: string
           format: date-time
           description: RFC 3339 timestamp with timezone, for example 2026-10-10T15:42:00+02:00. Responses may use UTC for the same instant.
+    Round:
+      description: A completed round containing one player's scores.
+      allOf:
+        - $ref: '#/components/schemas/RoundDetails'
+        - $ref: '#/components/schemas/UserScore'
+    MultiplayerRound:
+      allOf:
+        - $ref: '#/components/schemas/RoundDetails'
+        - type: object
+          required: [user_scores]
+          properties:
+            user_scores:
+              type: array
+              minItems: 1
+              description: Scores for distinct players sharing one round ID.
+              items:
+                $ref: '#/components/schemas/UserScore'
+    UserScore:
+      type: object
+      required: [username, holes]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Player name. Saving requires an existing user in the users table.
         holes:
           type: array
           minItems: 1
+          description: Hole numbers must be unique within the player's scorecard.
           items:
             type: object
             required: [hole_number, strokes]

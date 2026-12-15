@@ -26,6 +26,9 @@ func (r *RoundRepository) SaveRound(
 	ctx context.Context,
 	round rounds.Round,
 ) (int64, error) {
+	if len(round.UserScores) == 0 {
+		return 0, errors.New("round requires at least one player")
+	}
 	date, err := time.Parse(time.RFC3339Nano, round.Date)
 	if err != nil {
 		return 0, fmt.Errorf("parse round date: %w", err)
@@ -37,11 +40,6 @@ func (r *RoundRepository) SaveRound(
 	}
 	defer tx.Rollback(ctx)
 
-	userID, err := findUserID(ctx, tx, round.Username)
-	if err != nil {
-		return 0, err
-	}
-
 	courseID, err := findOrCreateCourse(ctx, tx, round.CourseName)
 	if err != nil {
 		return 0, err
@@ -51,22 +49,33 @@ func (r *RoundRepository) SaveRound(
 	if strings.TrimSpace(layoutName) == "" {
 		layoutName = "Default"
 	}
-	if err := ensureCourseLayout(ctx, tx, courseID, layoutName, round.Holes); err != nil {
+	if err := ensureCourseLayout(ctx, tx, courseID, layoutName, round.UserScores[0].Holes); err != nil {
 		return 0, err
 	}
 
 	var roundID int64
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "round" (date, user_id, course_id, layout_name)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO "round" (date, course_id, layout_name)
+		VALUES ($1, $2, $3)
 		RETURNING round_id
-	`, date, userID, courseID, layoutName).Scan(&roundID)
+	`, date, courseID, layoutName).Scan(&roundID)
 	if err != nil {
 		return 0, fmt.Errorf("insert round: %w", err)
 	}
 
-	if err := r.insertHoleScores(ctx, tx, roundID, round.Holes); err != nil {
-		return 0, err
+	for _, player := range round.UserScores {
+		var userID int64
+		err := tx.QueryRow(ctx, `
+			INSERT INTO round_players (round_id, user_id)
+			VALUES ($1, (SELECT id FROM users WHERE LOWER(username) = LOWER($2) LIMIT 1))
+			RETURNING user_id
+		`, roundID, player.Username).Scan(&userID)
+		if err != nil {
+			return 0, fmt.Errorf("insert round player: %w", err)
+		}
+		if err := insertHoleScores(ctx, tx, roundID, userID, player.Holes); err != nil {
+			return 0, err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -79,25 +88,26 @@ func (r *RoundRepository) SaveRound(
 func (r *RoundRepository) GetUserRounds(
 	ctx context.Context,
 	username string,
-) ([]rounds.Round, error) {
+) ([]rounds.UserRound, error) {
 	rows, err := r.pool.Query(ctx, `
-        SELECT r.round_id, u.username, c.name, r.layout_name, r.date,
+        SELECT r.round_id, u.username, c.name, COALESCE(r.layout_name, 'Default'), r.date,
                h.hole_number, h.par, h.strokes
         FROM "round" r
-        JOIN users u ON u.id = r.user_id
+        JOIN round_players rp ON rp.round_id = r.round_id
+        JOIN users u ON u.id = rp.user_id
         JOIN course c ON c.course_id = r.course_id
-        LEFT JOIN round_hole_score h ON h.round_id = r.round_id
+        LEFT JOIN round_hole_score h ON h.round_id = rp.round_id AND h.user_id = rp.user_id
         WHERE LOWER(u.username) = LOWER($1)
-        ORDER BY r.date DESC, r.round_id DESC, h.hole_number
+        ORDER BY r.date DESC, r.round_id DESC, u.username, h.hole_number
     `, username)
 	if err != nil {
 		return nil, fmt.Errorf("get user rounds: %w", err)
 	}
 	defer rows.Close()
 
-	userRounds := make([]rounds.Round, 0)
+	userRounds := make([]rounds.UserRound, 0)
 	for rows.Next() {
-		var round rounds.Round
+		var round rounds.UserRound
 		var date time.Time
 		var holeNumber, par, strokes *int
 		if err := rows.Scan(&round.ID, &round.Username, &round.CourseName, &round.LayoutName, &date,
@@ -107,7 +117,7 @@ func (r *RoundRepository) GetUserRounds(
 
 		// Joined rows repeat the round fields for each hole.
 		last := len(userRounds) - 1
-		if last < 0 || userRounds[last].ID != round.ID {
+		if last < 0 || userRounds[last].ID != round.ID || userRounds[last].Username != round.Username {
 			round.Date = date.UTC().Format(time.RFC3339Nano)
 			round.Holes = make([]rounds.HoleScore, 0)
 			userRounds = append(userRounds, round)
@@ -147,18 +157,6 @@ func (r *RoundRepository) GetAllUsers(
 	return users, nil
 }
 
-func findUserID(ctx context.Context, tx pgx.Tx, username string) (int64, error) {
-	var userID int64
-	err := tx.QueryRow(ctx, `SELECT id FROM users WHERE LOWER(username) = LOWER($1)`, username).Scan(&userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, rounds.ErrUsernameNotFound
-	}
-	if err != nil {
-		return 0, fmt.Errorf("find round user: %w", err)
-	}
-	return userID, nil
-}
-
 func findOrCreateCourse(ctx context.Context, tx pgx.Tx, courseName string) (int64, error) {
 	var courseID int64
 	err := tx.QueryRow(ctx, `
@@ -178,7 +176,7 @@ func findOrCreateCourse(ctx context.Context, tx pgx.Tx, courseName string) (int6
 }
 
 func ensureCourseLayout(ctx context.Context, tx pgx.Tx, courseID int64, layoutName string, holes []rounds.HoleScore) error {
-	layoutPar := rounds.TotalPar(rounds.Round{Holes: holes})
+	layoutPar := rounds.TotalPar(holes)
 
 	result, err := tx.Exec(ctx, `
 		INSERT INTO course_layout (layout_name, course_id, par)
@@ -204,18 +202,19 @@ func ensureCourseLayout(ctx context.Context, tx pgx.Tx, courseID int64, layoutNa
 	return nil
 }
 
-func (r *RoundRepository) insertHoleScores(
+func insertHoleScores(
 	ctx context.Context,
 	tx pgx.Tx,
 	roundID int64,
+	userID int64,
 	holes []rounds.HoleScore,
 ) error {
 	for _, hole := range holes {
 		_, err := tx.Exec(ctx, `
 			INSERT INTO round_hole_score
-				(round_id, hole_number, par, strokes)
-			VALUES ($1, $2, $3, $4)
-		`, roundID, hole.HoleNumber, hole.Par, hole.Strokes)
+				(round_id, user_id, hole_number, par, strokes)
+			VALUES ($1, $2, $3, $4, $5)
+		`, roundID, userID, hole.HoleNumber, hole.Par, hole.Strokes)
 		if err != nil {
 			return fmt.Errorf("insert hole %d: %w", hole.HoleNumber, err)
 		}
