@@ -64,14 +64,15 @@ func (r *RoundRepository) SaveRound(
 	}
 
 	for _, player := range round.UserScores {
-		var userID int64
-		err := tx.QueryRow(ctx, `
-			INSERT INTO round_players (round_id, user_id)
-			VALUES ($1, (SELECT id FROM users WHERE LOWER(username) = LOWER($2) LIMIT 1))
-			RETURNING user_id
-		`, roundID, player.Username).Scan(&userID)
+		userID, err := findOrCreateUser(ctx, tx, strings.TrimSpace(player.Username))
 		if err != nil {
-			return 0, fmt.Errorf("insert round player: %w", err)
+			return 0, fmt.Errorf("resolve round player %q: %w", player.Username, err)
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO round_players (round_id, user_id) VALUES ($1, $2)
+		`, roundID, userID)
+		if err != nil {
+			return 0, fmt.Errorf("insert round player %q: %w", player.Username, err)
 		}
 		if err := insertHoleScores(ctx, tx, roundID, userID, player.Holes); err != nil {
 			return 0, err
@@ -155,6 +156,15 @@ func (r *RoundRepository) GetAllUsers(
 		return nil, fmt.Errorf("read users: %w", err)
 	}
 	return users, nil
+}
+
+func findOrCreateUser(ctx context.Context, tx pgx.Tx, username string) (int64, error) {
+	var userID int64
+	err := tx.QueryRow(ctx, `SELECT id FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`, username).Scan(&userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `INSERT INTO users (username) VALUES (NULLIF($1, '')) RETURNING id`, username).Scan(&userID)
+	}
+	return userID, err
 }
 
 func findOrCreateCourse(ctx context.Context, tx pgx.Tx, courseName string) (int64, error) {

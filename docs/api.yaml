@@ -98,7 +98,7 @@ paths:
           description: Course storage is unavailable.
   /api/v1/rounds:
     post:
-      summary: Save a completed round for one or more existing users
+      summary: Save a completed round for one or more players
       requestBody:
         required: true
         content:
@@ -107,7 +107,7 @@ paths:
               $ref: '#/components/schemas/MultiplayerRound'
       responses:
         '201':
-          description: Round and every player's hole scores saved in one transaction.
+          description: Round, new users, and every player's hole scores saved in one transaction.
           content:
             application/json:
               schema:
@@ -275,7 +275,7 @@ components:
         username:
           type: string
           minLength: 1
-          description: Player name. Saving requires an existing user in the users table.
+          description: Player name. Saving reuses a case-insensitive username match or creates a user with this name.
         holes:
           type: array
           minItems: 1

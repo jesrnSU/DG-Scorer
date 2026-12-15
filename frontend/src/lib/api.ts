@@ -14,7 +14,6 @@ export interface User {
 }
 
 export interface UserScore {
-  // Must match an existing user.
   username: string;
   holes: HoleScore[];
 }
